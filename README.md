@@ -1,59 +1,152 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+## Sincronización de Tasas de Cambio (DolarApi)
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Este proyecto incluye un comando para sincronizar las tasas de cambio del dólar desde la API de [DolarApi](https://dolarapi.com).
 
-## About Laravel
+### Configuración
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+#### Variables de Entorno
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+Crea un archivo `.env` en la raíz del proyecto (puedes copiarlo desde `.env.example` si existe) y configura las siguientes variables:
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+**Base de Datos:**
 
-## Learning Laravel
+```env
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=tu_base_de_datos
+DB_USERNAME=tu_usuario
+DB_PASSWORD=tu_contraseña
+```
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.
+O si prefieres usar SQLite:
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+```env
+DB_CONNECTION=sqlite
+DB_DATABASE=/ruta/completa/a/database/database.sqlite
+```
 
-## Laravel Sponsors
+**Cola de Trabajos (Queue):**
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+Si planeas usar los jobs de forma asíncrona, configura la conexión de cola:
 
-### Premium Partners
+```env
+QUEUE_CONNECTION=database
+```
 
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
+O si prefieres usar Redis:
 
-## Contributing
+```env
+QUEUE_CONNECTION=redis
+REDIS_HOST=127.0.0.1
+REDIS_PASSWORD=null
+REDIS_PORT=6379
+```
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+**Nota:** La API de DolarApi está configurada por defecto y no requiere variables de entorno adicionales. La URL base está configurada en `AppServiceProvider`.
 
-## Code of Conduct
+#### Migraciones
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+Antes de ejecutar el comando, asegúrate de haber ejecutado las migraciones:
 
-## Security Vulnerabilities
+```bash
+php artisan migrate
+```
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+Esto creará la tabla `exchange_rates` necesaria para almacenar las tasas de cambio.
 
-## License
+#### Worker de Colas
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+Si planeas usar los jobs de forma asíncrona (aunque el comando actual ejecuta de forma síncrona), necesitarás ejecutar el worker de colas en una terminal separada:
+
+```bash
+php artisan queue:work
+```
+
+Para desarrollo, puedes usar el modo `--once` para procesar un solo job:
+
+```bash
+php artisan queue:work --once
+```
+
+O usar el modo `listen` que reinicia automáticamente cuando detecta cambios en el código:
+
+```bash
+php artisan queue:listen
+```
+
+**Nota:** El comando `sync:dolar-api` ejecuta los trabajos de forma síncrona por defecto, por lo que no es necesario tener el worker corriendo para usar el comando. Sin embargo, si en el futuro decides usar los jobs de forma asíncrona, necesitarás el worker activo.
+
+### Uso del Comando
+
+El comando `sync:dolar-api` sincroniza las tasas de cambio desde la API y devuelve los resultados en formato JSON.
+
+#### Sincronizar todos los tipos de cambio
+
+```bash
+php artisan sync:dolar-api
+```
+
+O explícitamente:
+
+```bash
+php artisan sync:dolar-api --type=all
+```
+
+Esto sincronizará todos los tipos disponibles:
+- `oficial` - Dólar oficial
+- `blue` - Dólar blue
+- `bolsa` - Dólar bolsa
+- `contado-con-liqui` - Dólar contado con liquidación
+- `tarjeta` - Dólar tarjeta
+
+#### Sincronizar un tipo específico
+
+```bash
+php artisan sync:dolar-api --type=blue
+```
+
+Tipos válidos: `blue`, `oficial`, `bolsa`, `contado-con-liqui`, `tarjeta`
+
+### Formato de Respuesta
+
+El comando devuelve un JSON con la siguiente estructura:
+
+```json
+{
+    "rates": [
+        {
+            "type": "oficial",
+            "buy": 850.00,
+            "sell": 870.00,
+            "rate": 860.00,
+            "diff": 0.00
+        },
+        {
+            "type": "blue",
+            "buy": 1280.00,
+            "sell": 1330.00,
+            "rate": 1305.00,
+            "diff": 51.74
+        }
+    ],
+    "average": 1043.20
+}
+```
+
+**Campos:**
+- `rates`: Array con las tasas de cambio sincronizadas
+  - `type`: Tipo de dólar (oficial, blue, bolsa, contado-con-liqui, tarjeta)
+  - `buy`: Precio de compra
+  - `sell`: Precio de venta
+  - `rate`: Precio promedio (compra + venta) / 2
+  - `diff`: Diferencia porcentual respecto al dólar oficial
+- `average`: Promedio de todos los rates
+
+### Notas Importantes
+
+- El comando sincroniza los datos de forma síncrona (no usa cola de trabajos)
+- Los datos se guardan automáticamente en la base de datos
+- El cálculo de `diff` requiere que el dólar oficial esté sincronizado primero
+- Todos los valores numéricos se redondean a 2 decimales
+- Si decides usar los jobs de forma asíncrona en el futuro, asegúrate de tener el worker de colas corriendo: `php artisan queue:work`
