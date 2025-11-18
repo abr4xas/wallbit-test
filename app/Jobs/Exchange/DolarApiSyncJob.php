@@ -8,7 +8,7 @@ use App\Services\DolarApiService;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 
-class DolarApiSyncJob implements ShouldQueue
+final class DolarApiSyncJob implements ShouldQueue
 {
     use Queueable;
 
@@ -17,8 +17,7 @@ class DolarApiSyncJob implements ShouldQueue
      */
     public function __construct(
         private readonly string $type
-    ) {
-    }
+    ) {}
 
     /**
      * Execute the job.

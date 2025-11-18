@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace App\Console\Commands\Exchange;
 
-use Illuminate\Console\Command;
-use App\Services\DolarApiService;
 use App\Models\ExchangeRates;
+use App\Services\DolarApiService;
+use Exception;
+use Illuminate\Console\Command;
 
-class DolarApiCommand extends Command
+final class DolarApiCommand extends Command
 {
     /**
      * The name and signature of the console command.
@@ -28,7 +29,7 @@ class DolarApiCommand extends Command
     /**
      * Execute the console command.
      */
-    public function handle(DolarApiService $dolarApiService)
+    public function handle(DolarApiService $dolarApiService): int
     {
         $type = $this->option('type');
 
@@ -41,7 +42,7 @@ class DolarApiCommand extends Command
             foreach ($typesToSync as $exchangeType) {
                 try {
                     $dolarApiService->getExchange($exchangeType);
-                } catch (\Exception $e) {
+                } catch (Exception $e) {
                     $this->warn("Error syncing {$exchangeType}: " . $e->getMessage());
                 }
             }
@@ -51,16 +52,14 @@ class DolarApiCommand extends Command
                 ->whereIn('type', $validTypes)
                 ->orderBy('type')
                 ->get()
-                ->map(function ($rate) {
-                    return [
-                        'type' => $rate->type,
-                        'buy' => round((float) $rate->buy, 2),
-                        'sell' => round((float) $rate->sell, 2),
-                        'rate' => round((float) $rate->rate, 2),
-                        'diff' => round((float) $rate->diff, 2),
-                    ];
-                })
-                ->toArray();
+                ->map(fn ($rate): array => [
+                    'type' => $rate->type,
+                    'buy' => round((float) $rate->buy, 2),
+                    'sell' => round((float) $rate->sell, 2),
+                    'rate' => round((float) $rate->rate, 2),
+                    'diff' => round((float) $rate->diff, 2),
+                ])
+                ->all();
 
             $average = $this->calculateAverage($rates);
 
@@ -74,16 +73,18 @@ class DolarApiCommand extends Command
             return Command::SUCCESS;
         }
 
-        if (!in_array($type, $validTypes, true)) {
+        if (! in_array($type, $validTypes, true)) {
             $this->error('Please provide a valid type');
+
             return Command::FAILURE;
         }
 
         // Sincronizar el tipo específico
         try {
             $dolarApiService->getExchange($type);
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             $this->error('Error syncing exchange rate: ' . $e->getMessage());
+
             return Command::FAILURE;
         }
 
@@ -92,8 +93,9 @@ class DolarApiCommand extends Command
             ->where('type', $type)
             ->first();
 
-        if (!$rate) {
+        if (! $rate) {
             $this->error('Exchange rate not found');
+
             return Command::FAILURE;
         }
 
@@ -119,13 +121,10 @@ class DolarApiCommand extends Command
 
     /**
      * Calculate the average of rates
-     *
-     * @param array $rates
-     * @return float
      */
     private function calculateAverage(array $rates): float
     {
-        if (empty($rates)) {
+        if ($rates === []) {
             return 0.0;
         }
 

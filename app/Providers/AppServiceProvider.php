@@ -1,18 +1,22 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Providers;
 
+use App\Services\DolarApiService;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\ServiceProvider;
 
-class AppServiceProvider extends ServiceProvider
+final class AppServiceProvider extends ServiceProvider
 {
     /**
      * Register any application services.
      */
     public function register(): void
     {
-        //
+
+        $this->app->singleton(DolarApiService::class);
     }
 
     /**
@@ -20,8 +24,6 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        Http::macro('dolarApi', function () {
-            return Http::baseUrl('https://dolarapi.com/v1/dolares');
-        });
+        Http::macro('dolarApi', fn () => Http::baseUrl('https://dolarapi.com/v1/dolares'));
     }
 }
